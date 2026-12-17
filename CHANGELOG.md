@@ -1,5 +1,21 @@
 # Changelog
 
+## 0.5.0 - 2026-12-13
+
+### Added
+- `--entropy` to calculate global Shannon entropy in bits per byte.
+- Per-block Shannon entropy measurements, with byte offsets and block ranges.
+- `--entropy-block-size BYTES` to configure block size (default: 256 bytes).
+- Minimum, maximum, and average per-block entropy in the report.
+- Optional terminal color for entropy values, with clean text output when `--output` is used.
+- Automated tests for known entropy distributions, block boundaries, empty files, CLI behavior, and output safety.
+
+### Behavior and interpretation
+- Entropy is measured from the distribution of byte values and ranges from 0 to 8 bits per byte.
+- Empty-file entropy is reported as N/A because there is no byte distribution to measure.
+- Entropy is a statistical indicator only; it does not prove that content is encrypted, compressed, or malicious.
+- Entropy analysis uses the original bytes and cannot be combined with filtering or text-preview options.
+
 ## 0.4.0 - 2026-12-13
 
 ### Added

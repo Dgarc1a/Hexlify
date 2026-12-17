@@ -4,8 +4,8 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "hexlify-utility"
-version = "0.4.0"
-description = "CLI utility for converting, decoding, inspecting, and comparing binary data"
+version = "0.5.0"
+description = "CLI utility for converting, decoding, inspecting, comparing, and analysing binary data"
 readme = "README.md"
 requires-python = ">=3.10"
 license = {text = "MIT"}

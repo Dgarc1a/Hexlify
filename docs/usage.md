@@ -135,6 +135,57 @@ Use `--color`, `--color always`, or `--color never` to control terminal highligh
 
 **Comparison behavior:** Hexlify compares absolute offsets. If a byte is inserted or removed near the beginning of a file, subsequent bytes may also appear different because their offsets have shifted. The current comparison does not perform sequence alignment or identify insertion points. It never modifies either input file.
 
+## Analyse Shannon entropy
+
+Use `--entropy` to calculate the global Shannon entropy of a file and the entropy of consecutive, non-overlapping blocks. Values are expressed in bits per byte and range from 0 to 8. A block containing only one repeated byte has entropy 0; a block with all 256 byte values occurring equally has entropy 8.
+
+```bash
+python3 -m hexlify examples/entropy_demo.bin --entropy
+```
+
+The default block size is 256 bytes. Use `--entropy-block-size` to choose another positive block size:
+
+```bash
+python3 -m hexlify capture.bin --entropy --entropy-block-size 512
+```
+
+Example report (values shown for illustration):
+
+```text
+Shannon Entropy Analysis
+File: capture.bin
+File size: 600 bytes
+Global entropy: 7.8123 bits/byte
+Block size: 256 bytes
+
+Per-block entropy:
+Offset range                 Size   Entropy (bits/byte)
+---------------------------  -----  -------------------
+0x00000000-0x000000ff          256               7.9012
+0x00000100-0x000001ff          256               7.8841
+0x00000200-0x00000257           88               7.1023
+
+Summary:
+  Blocks analysed: 3
+  Minimum block entropy: 7.1023 bits/byte
+  Maximum block entropy: 7.9012 bits/byte
+  Average block entropy: 7.6292 bits/byte
+```
+
+Save a report to a text file:
+
+```bash
+python3 -m hexlify capture.bin --entropy --output entropy-report.txt
+```
+
+Use `--color`, `--color always`, or `--color never` for terminal presentation. ANSI color sequences are never written to the report file. The output file cannot be the same as the input file.
+
+**Interpretation:** entropy describes the distribution of byte values in the measured data. A low value can occur in repetitive or structured content; a high value can occur in compressed or encrypted content, but also in other data. Entropy alone cannot identify encryption, compression, malware, or intent. For small blocks, values can vary substantially because fewer bytes contribute to the measurement. Empty files have no byte distribution, so global entropy is shown as N/A.
+
+Entropy analysis uses the original input bytes and cannot be combined with `--reverse`, `--filter-nonprintable`, `--show-ascii`, or `--encoding`. The conversion-only options `--format` and `--line-length` do not apply to entropy reports.
+
+The included `examples/entropy_demo.bin` contains a repeated-byte block followed by a block containing every possible byte value once. Its expected report is saved as `examples/expected_entropy_output.txt`.
+
 `--diff` can be combined with `--output` and `--color`. Conversion and inspection options such as `--reverse`, `--format`, `--line-length`, `--show-ascii`, `--encoding`, and `--filter-nonprintable` do not apply to comparison mode.
 
 ## Reverse: hexadecimal string to binary

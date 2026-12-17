@@ -14,6 +14,7 @@
 - Filter output to printable 7-bit ASCII bytes (`0x20..0x7e`).
 - Optionally colorize notable byte values in the terminal: null (`0x00`), line feed (`0x0a`), carriage return (`0x0d`), and other non-printable bytes.
 - Compare two binary files by byte offset, reporting modified, added, and removed bytes.
+- Calculate global and per-block Shannon entropy to inspect byte-distribution patterns.
 - No runtime dependencies.
 
 ## Requirements
@@ -82,6 +83,22 @@ Save the comparison report to a text file:
 ```bash
 python3 -m hexlify --diff examples/original.bin examples/modified.bin --output comparison.txt
 ```
+
+Analyse Shannon entropy globally and in consecutive blocks (default: 256 bytes):
+
+```bash
+python3 -m hexlify examples/entropy_demo.bin --entropy
+python3 -m hexlify examples/sample.bin --entropy --entropy-block-size 64
+```
+
+Save the entropy report as plain text:
+
+```bash
+python3 -m hexlify examples/sample.bin --entropy --output entropy-report.txt
+```
+
+Entropy is measured in bits per byte, from 0 to 8. Per-block values can help locate regions with different byte distributions. High entropy does not by itself prove that data is encrypted, compressed, or malicious. Empty files are reported as N/A.
+The bundled `examples/entropy_demo.bin` is deliberately constructed with one block containing a repeated byte and a second block containing every possible byte value once; this demonstrates block entropies of 0 and 8 bits/byte.
 
 The comparison is offset-based: each byte is compared with the byte at the same offset in the other file. Trailing bytes in the longer file are reported as added or removed. It does not attempt to realign bytes after insertions or deletions.
 

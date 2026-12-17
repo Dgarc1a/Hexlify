@@ -158,5 +158,83 @@ class CliDiffTests(unittest.TestCase):
         self.assertEqual(error.exception.code, 2)
 
 
+class CliEntropyTests(unittest.TestCase):
+    def test_entropy_reports_global_and_block_values(self):
+        with tempfile.TemporaryDirectory() as directory:
+            sample = Path(directory) / "sample.bin"
+            sample.write_bytes(b"AAAAABCD")
+            stdout = io.StringIO()
+            with contextlib.redirect_stdout(stdout):
+                result = main([str(sample), "--entropy", "--entropy-block-size", "4"])
+            self.assertEqual(result, 0)
+            output = stdout.getvalue()
+            self.assertIn("Shannon Entropy Analysis", output)
+            self.assertIn("Global entropy:", output)
+            self.assertIn("0x00000000-0x00000003", output)
+            self.assertIn("0x00000004-0x00000007", output)
+
+    def test_entropy_empty_file_reports_na(self):
+        with tempfile.TemporaryDirectory() as directory:
+            sample = Path(directory) / "empty.bin"
+            sample.write_bytes(b"")
+            stdout = io.StringIO()
+            with contextlib.redirect_stdout(stdout):
+                result = main([str(sample), "--entropy"])
+            self.assertEqual(result, 0)
+            self.assertIn("N/A (empty file)", stdout.getvalue())
+
+    def test_entropy_report_can_be_saved_without_ansi(self):
+        with tempfile.TemporaryDirectory() as directory:
+            sample = Path(directory) / "sample.bin"
+            output = Path(directory) / "entropy.txt"
+            sample.write_bytes(bytes(range(64)))
+            stderr = io.StringIO()
+            with contextlib.redirect_stderr(stderr):
+                result = main([str(sample), "--entropy", "--color", "always", "-o", str(output)])
+            self.assertEqual(result, 0)
+            report = output.read_text(encoding="utf-8")
+            self.assertIn("Global entropy:", report)
+            self.assertNotIn("\033[", report)
+            self.assertEqual(sample.read_bytes(), bytes(range(64)))
+
+    def test_entropy_prevents_overwriting_input(self):
+        with tempfile.TemporaryDirectory() as directory:
+            sample = Path(directory) / "sample.bin"
+            original = b"important binary data"
+            sample.write_bytes(original)
+            stderr = io.StringIO()
+            with contextlib.redirect_stderr(stderr):
+                with self.assertRaises(SystemExit) as error:
+                    main([str(sample), "--entropy", "--output", str(sample)])
+            self.assertEqual(error.exception.code, 2)
+            self.assertEqual(sample.read_bytes(), original)
+
+    def test_entropy_rejects_filtering_and_ascii_preview(self):
+        with tempfile.TemporaryDirectory() as directory:
+            sample = Path(directory) / "sample.bin"
+            sample.write_bytes(b"ABC")
+            for option in ("--filter-nonprintable", "--show-ascii", "--reverse"):
+                with self.subTest(option=option):
+                    stderr = io.StringIO()
+                    with contextlib.redirect_stderr(stderr):
+                        with self.assertRaises(SystemExit) as error:
+                            main([str(sample), "--entropy", option])
+                    self.assertEqual(error.exception.code, 2)
+
+    def test_entropy_block_size_requires_entropy_option(self):
+        stderr = io.StringIO()
+        with contextlib.redirect_stderr(stderr):
+            with self.assertRaises(SystemExit) as error:
+                main(["sample.bin", "--entropy-block-size", "64"])
+        self.assertEqual(error.exception.code, 2)
+
+    def test_entropy_rejects_nonpositive_block_size(self):
+        stderr = io.StringIO()
+        with contextlib.redirect_stderr(stderr):
+            with self.assertRaises(SystemExit) as error:
+                main(["sample.bin", "--entropy", "--entropy-block-size", "0"])
+        self.assertEqual(error.exception.code, 2)
+
+
 if __name__ == "__main__":
     unittest.main()

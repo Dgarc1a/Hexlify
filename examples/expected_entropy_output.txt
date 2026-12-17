@@ -1,0 +1,19 @@
+Shannon Entropy Analysis
+File: examples/entropy_demo.bin
+File size: 512 bytes
+Global entropy: 4.9816 bits/byte
+Block size: 256 bytes
+
+Per-block entropy:
+Offset range                 Size   Entropy (bits/byte)
+---------------------------  -----  -------------------
+0x00000000-0x000000ff          256               0.0000
+0x00000100-0x000001ff          256               8.0000
+
+Summary:
+  Blocks analysed: 2
+  Minimum block entropy: 0.0000 bits/byte
+  Maximum block entropy: 8.0000 bits/byte
+  Average block entropy: 4.0000 bits/byte
+
+Note: entropy measures byte-distribution diversity; it does not prove that data is encrypted, compressed, or malicious.

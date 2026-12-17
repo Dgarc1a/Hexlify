@@ -8,6 +8,7 @@ from . import __version__
 from .converter import read_binary_file
 from .decoder import decode_hex_text
 from .diff import compare_bytes, format_diff_report
+from .entropy import analyze_entropy, format_entropy_report
 from .filters import filter_nonprintable_bytes
 from .formatter import SUPPORTED_FORMATS, format_bytes, format_hexdump
 
@@ -70,6 +71,14 @@ def build_parser() -> argparse.ArgumentParser:
         help="Coloriza bytes especiais no terminal: auto, always ou never (padrão: never).",
     )
     parser.add_argument(
+        "--entropy", action="store_true",
+        help="Calcula a entropia de Shannon global e por blocos do ficheiro.",
+    )
+    parser.add_argument(
+        "--entropy-block-size", type=positive_int, default=None, metavar="BYTES",
+        help="Tamanho dos blocos para a análise de entropia (padrão: 256 bytes).",
+    )
+    parser.add_argument(
         "-r", "--reverse", action="store_true",
         help="Descodifica hexadecimal e grava os bytes originais.",
     )
@@ -85,10 +94,11 @@ def main(argv: list[str] | None = None) -> int:
         if args.diff:
             if args.input is not None:
                 parser.error("não forneças INPUT posicional quando usares --diff")
-            if args.reverse or args.filter_nonprintable or args.show_ascii or args.encoding is not None:
+            if (args.reverse or args.filter_nonprintable or args.show_ascii
+                    or args.encoding is not None or args.entropy or args.entropy_block_size is not None):
                 parser.error(
                     "--diff não pode ser combinado com --reverse, --filter-nonprintable, "
-                    "--show-ascii ou --encoding"
+                    "--show-ascii, --encoding ou opções de entropia"
                 )
             if args.format != "slashx" or args.line_length != 16:
                 parser.error("--format e --line-length não se aplicam ao modo --diff")
@@ -121,6 +131,42 @@ def main(argv: list[str] | None = None) -> int:
 
         if args.input is None:
             parser.error("INPUT é obrigatório, exceto quando --diff é utilizado")
+
+        if args.entropy_block_size is not None and not args.entropy:
+            parser.error("--entropy-block-size requer --entropy")
+
+        if args.entropy:
+            if args.reverse or args.filter_nonprintable or args.show_ascii or args.encoding is not None:
+                parser.error(
+                    "--entropy não pode ser combinado com --reverse, --filter-nonprintable, "
+                    "--show-ascii ou --encoding"
+                )
+            if args.format != "slashx" or args.line_length != 16:
+                parser.error("--format e --line-length não se aplicam ao modo --entropy")
+
+            input_path = Path(args.input)
+            binary_data = read_binary_file(input_path)
+            block_size = args.entropy_block_size or 256
+            entropy_result = analyze_entropy(binary_data, block_size=block_size)
+
+            use_color = args.color == "always" or (
+                args.color == "auto" and sys.stdout.isatty()
+            )
+            if args.output:
+                output_path = Path(args.output)
+                if output_path.resolve() == input_path.resolve():
+                    parser.error("--output não pode substituir o ficheiro analisado")
+                report = format_entropy_report(
+                    entropy_result, file_path=str(input_path), color=False
+                )
+                output_path.write_text(report + "\n", encoding="utf-8")
+                print(f"Relatório de entropia guardado em: {output_path}", file=sys.stderr)
+            else:
+                report = format_entropy_report(
+                    entropy_result, file_path=str(input_path), color=use_color
+                )
+                print(report)
+            return 0
 
         if args.reverse:
             if args.filter_nonprintable:

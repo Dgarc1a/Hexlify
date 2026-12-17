@@ -14,20 +14,7 @@ python3 -m hexlify --help
 python3 -m hexlify examples/sample.bin
 ```
 
-The default output format is `slashx`:
-
-```text
-\x48\x45\x58\x6c\x69\x66\x79\x00\xff
-```
-
-## Choose an output format
-
-```bash
-python3 -m hexlify examples/sample.bin --format slashx
-python3 -m hexlify examples/sample.bin --format 0x
-python3 -m hexlify examples/sample.bin --format raw
-python3 -m hexlify examples/sample.bin --format space
-```
+The default format is `slashx`. Supported formats are:
 
 | Format | Example for bytes `AB` |
 |---|---|
@@ -42,18 +29,47 @@ python3 -m hexlify examples/sample.bin --format space
 python3 -m hexlify examples/sample.bin --line-length 8
 ```
 
-## Save the text output
+## Save the hexadecimal output
 
 ```bash
 python3 -m hexlify examples/sample.bin --format slashx --output sample.hex
 ```
 
-## Reverse: hexadecimal string to binary
+## Inspect with an ASCII preview
 
-Use single quotes around a `\x..` string so the shell passes the backslashes literally:
+Use `--show-ascii` to display the byte offset, hexadecimal representation, and a printable-text preview on each row:
 
 ```bash
-python3 -m hexlify '\x41\x42\x43' --reverse --output decoded.bin
+python3 -m hexlify examples/sample.bin --show-ascii
+```
+
+Example output for bytes `48 65 6c 6c 6f 00 ff`:
+
+```text
+00000000  48 65 6c 6c 6f 00 ff                           |Hello..|
+```
+
+Non-printable bytes and invalid sequences are shown as dots (`.`). This preview is for inspection only; it does not modify the source bytes.
+
+## Select a text encoding
+
+`--encoding` selects the character encoding used by the preview. Supplying it also activates the preview, so `--show-ascii` is not required in this case.
+
+```bash
+python3 -m hexlify examples/sample.bin --encoding ascii
+python3 -m hexlify examples/sample.bin --encoding utf-8
+python3 -m hexlify examples/sample.bin --encoding latin-1
+python3 -m hexlify examples/sample.bin --encoding cp1252
+```
+
+The default preview encoding is ASCII. Common Python codec names are accepted. An unknown encoding produces an error. With multibyte encodings such as UTF-8, one character may span multiple bytes; therefore the preview characters do not necessarily align one-to-one with hexadecimal byte positions. Hexadecimal output always preserves the original bytes.
+
+## Reverse: hexadecimal string to binary
+
+Use single quotes around a `\\x..` string so the shell passes the backslashes literally:
+
+```bash
+python3 -m hexlify '\\x41\\x42\\x43' --reverse --output decoded.bin
 ```
 
 The reverse decoder also accepts `0x`-prefixed, space-separated, and continuous hexadecimal text.
@@ -75,3 +91,9 @@ cmp examples/sample.bin restored.bin
 ```
 
 No output from `cmp` means the files are identical.
+
+## Tests
+
+```bash
+python3 -m unittest discover -s tests -v
+```

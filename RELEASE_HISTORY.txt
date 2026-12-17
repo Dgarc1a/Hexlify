@@ -1,0 +1,15 @@
+Hexlify reconstructed release history
+======================================
+
+This repository was reconstructed from the versioned source archives.
+Each annotated tag points to the corresponding archived source snapshot.
+The commits/tags were created during reconstruction; they are not claims
+about the original publication timestamps.
+
+3bf5949 (tag: v0.1.0) Release v0.1.0: initial binary-to-hex and reverse conversion
+56d8913 (tag: v0.2.0) Release v0.2.0: encoding support and ASCII preview
+d0488a7 (tag: v0.3.0) Release v0.3.0: byte filtering and terminal colorization
+19b0b0c (tag: v0.4.0) Release v0.4.0: binary file comparison
+94611ae (tag: v0.5.0) Release v0.5.0: Shannon entropy analysis
+87fbd4d (tag: v0.6.0) Release v0.6.0: file hashing and hash verification
+cae59f0 (HEAD -> main, tag: v1.0.0) Release v1.0.0: stable project structure and documentation

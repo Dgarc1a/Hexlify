@@ -5,6 +5,15 @@ from typing import Final
 
 SUPPORTED_FORMATS: Final[tuple[str, ...]] = ("slashx", "0x", "raw", "space")
 
+# ANSI SGR styles. Color is opt-in and is only used for terminal presentation.
+_RESET = "\033[0m"
+_COLORS: Final[dict[str, str]] = {
+    "null": "\033[1;31m",       # 0x00: red
+    "lf": "\033[1;33m",         # 0x0a: yellow
+    "cr": "\033[1;36m",         # 0x0d: cyan
+    "nonprintable": "\033[35m", # other non-printable bytes: magenta
+}
+
 
 def _validate_line_length(line_length: int) -> None:
     if line_length <= 0:
@@ -22,12 +31,52 @@ def _hex_line_width(line_length: int, output_format: str) -> int:
     return 3 * line_length - 1
 
 
-def format_bytes(data: bytes, output_format: str = "slashx", line_length: int = 16) -> str:
-    """Format bytes as hexadecimal text.
+def _byte_style(byte: int) -> str | None:
+    """Select a visual style for notable byte values."""
+    if byte == 0x00:
+        return _COLORS["null"]
+    if byte == 0x0A:
+        return _COLORS["lf"]
+    if byte == 0x0D:
+        return _COLORS["cr"]
+    if byte < 0x20 or byte > 0x7E:
+        return _COLORS["nonprintable"]
+    return None
 
-    ``line_length`` is the maximum number of source bytes represented per line.
-    An empty byte sequence produces an empty string.
-    """
+
+def _format_chunk(
+    chunk: bytes,
+    output_format: str,
+    color: bool = False,
+) -> tuple[str, str]:
+    """Return (plain_text, display_text), where display_text may contain ANSI."""
+    plain_tokens: list[str] = []
+    display_tokens: list[str] = []
+
+    for byte in chunk:
+        value = f"{byte:02x}"
+        if output_format == "slashx":
+            token = f"\\x{value}"
+        elif output_format == "0x":
+            token = f"0x{value}"
+        else:
+            token = value
+
+        plain_tokens.append(token)
+        style = _byte_style(byte) if color else None
+        display_tokens.append(f"{style}{token}{_RESET}" if style else token)
+
+    separator = "" if output_format in ("slashx", "raw") else " "
+    return separator.join(plain_tokens), separator.join(display_tokens)
+
+
+def format_bytes(
+    data: bytes,
+    output_format: str = "slashx",
+    line_length: int = 16,
+    color: bool = False,
+) -> str:
+    """Format bytes as hexadecimal text, optionally highlighting special bytes."""
     _validate_line_length(line_length)
 
     if output_format not in SUPPORTED_FORMATS:
@@ -37,18 +86,8 @@ def format_bytes(data: bytes, output_format: str = "slashx", line_length: int = 
     lines: list[str] = []
     for offset in range(0, len(data), line_length):
         chunk = data[offset : offset + line_length]
-        values = [f"{byte:02x}" for byte in chunk]
-
-        if output_format == "slashx":
-            line = "".join(f"\\x{value}" for value in values)
-        elif output_format == "0x":
-            line = " ".join(f"0x{value}" for value in values)
-        elif output_format == "raw":
-            line = "".join(values)
-        else:  # space
-            line = " ".join(values)
-
-        lines.append(line)
+        _, display_text = _format_chunk(chunk, output_format, color=color)
+        lines.append(display_text)
 
     return "\n".join(lines)
 
@@ -58,14 +97,15 @@ def format_hexdump(
     output_format: str = "space",
     line_length: int = 16,
     encoding: str = "ascii",
+    color: bool = False,
 ) -> str:
-    """Format bytes as rows containing offset, hexadecimal data, and text preview.
+    """Format rows containing offset, hexadecimal bytes, and a text preview.
 
     The decoder is incremental so multibyte sequences (for example UTF-8
     characters) split across row boundaries are handled without introducing
     spurious replacement characters. A non-printable character is displayed
-    as ``.``. With multibyte encodings, the preview is decoded text and its
-    character positions do not necessarily correspond one-to-one with bytes.
+    as ``.``. With multibyte encodings, preview characters do not necessarily
+    correspond one-to-one with source bytes.
     """
     _validate_line_length(line_length)
     if output_format not in SUPPORTED_FORMATS:
@@ -92,8 +132,9 @@ def format_hexdump(
             "." if character == "\ufffd" or not character.isprintable() else character
             for character in decoded_text
         )
-        hex_text = format_bytes(chunk, output_format=output_format, line_length=line_length)
+        plain_hex, display_hex = _format_chunk(chunk, output_format, color=color)
         offset = row_index * line_length
-        lines.append(f"{offset:08x}  {hex_text:<{hex_width}}  |{preview}|")
+        padding = " " * max(0, hex_width - len(plain_hex))
+        lines.append(f"{offset:08x}  {display_hex}{padding}  |{preview}|")
 
     return "\n".join(lines)

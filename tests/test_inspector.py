@@ -34,6 +34,13 @@ class FormatHexdumpTests(unittest.TestCase):
     def test_empty_data(self):
         self.assertEqual(format_hexdump(b""), "")
 
+    def test_color_highlights_special_bytes_in_hex_column(self):
+        output = format_hexdump(b"A\x00\x0a\x0d", color=True)
+        self.assertIn("\033[1;31m00\033[0m", output)
+        self.assertIn("\033[1;33m0a\033[0m", output)
+        self.assertIn("\033[1;36m0d\033[0m", output)
+        self.assertTrue(output.endswith("|A...|"))
+
 
 if __name__ == "__main__":
     unittest.main()

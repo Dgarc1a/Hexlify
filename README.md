@@ -11,6 +11,8 @@
 - Decode hexadecimal strings or text files back into binary files.
 - Inspect files with offsets, hexadecimal bytes, and a printable-text preview.
 - Select a text encoding for the preview, including UTF-8, ASCII, Latin-1, and CP1252.
+- Filter output to printable 7-bit ASCII bytes (`0x20..0x7e`).
+- Optionally colorize notable byte values in the terminal: null (`0x00`), line feed (`0x0a`), carriage return (`0x0d`), and other non-printable bytes.
 - No runtime dependencies.
 
 ## Requirements
@@ -49,6 +51,24 @@ Use a different text encoding (this also enables the preview):
 python3 -m hexlify examples/sample.bin --encoding utf-8
 python3 -m hexlify examples/sample.bin --encoding latin-1 --line-length 8
 ```
+
+Filter out bytes that are not printable 7-bit ASCII:
+
+```bash
+python3 -m hexlify examples/sample.bin --filter-nonprintable
+```
+
+> **Note:** filtering changes the represented byte sequence. It removes all bytes outside `0x20..0x7e`; it does not modify the source file. Do not use the filtered output when an exact byte-for-byte representation is required.
+
+Highlight special bytes in the terminal:
+
+```bash
+python3 -m hexlify examples/sample.bin --color
+python3 -m hexlify examples/sample.bin --color always --show-ascii
+python3 -m hexlify examples/sample.bin --color never
+```
+
+Color is disabled automatically when writing to `--output`, so ANSI escape sequences are never added to saved text files.
 
 Decode a hexadecimal string:
 

@@ -64,12 +64,46 @@ python3 -m hexlify examples/sample.bin --encoding cp1252
 
 The default preview encoding is ASCII. Common Python codec names are accepted. An unknown encoding produces an error. With multibyte encodings such as UTF-8, one character may span multiple bytes; therefore the preview characters do not necessarily align one-to-one with hexadecimal byte positions. Hexadecimal output always preserves the original bytes.
 
-## Reverse: hexadecimal string to binary
+## Filter non-printable bytes
 
-Use single quotes around a `\\x..` string so the shell passes the backslashes literally:
+Use `--filter-nonprintable` to keep only printable 7-bit ASCII bytes (`0x20..0x7e`):
 
 ```bash
-python3 -m hexlify '\\x41\\x42\\x43' --reverse --output decoded.bin
+python3 -m hexlify examples/sample.bin --filter-nonprintable
+```
+
+For example, input bytes `41 00 42 0a 43 ff` become `41 42 43`. Hexlify reports how many bytes were removed on standard error.
+
+**Important:** this option changes the byte sequence represented in the output. It does not alter the input file, but the filtered output is not an exact representation of the original file. It cannot be combined with `--reverse`.
+
+## Colorize special bytes
+
+Colorization is opt-in. The `--color` option accepts:
+
+| Value | Behavior |
+|---|---|
+| `auto` | Use color only when standard output is a terminal. |
+| `always` | Always emit ANSI color codes. |
+| `never` | Never emit ANSI color codes. |
+
+Examples:
+
+```bash
+python3 -m hexlify examples/sample.bin --color
+python3 -m hexlify examples/sample.bin --color always --show-ascii
+python3 -m hexlify examples/sample.bin --color never
+```
+
+The color scheme highlights null bytes (`0x00`) in red, line feeds (`0x0a`) in yellow, carriage returns (`0x0d`) in cyan, and other non-printable bytes in magenta. Other bytes retain the terminal's normal text color.
+
+Color is automatically disabled when `--output` is used. Saved files therefore contain plain hexadecimal text without ANSI escape sequences.
+
+## Reverse: hexadecimal string to binary
+
+Use single quotes around a `\x..` string so the shell passes the backslashes literally:
+
+```bash
+python3 -m hexlify '\x41\x42\x43' --reverse --output decoded.bin
 ```
 
 The reverse decoder also accepts `0x`-prefixed, space-separated, and continuous hexadecimal text.

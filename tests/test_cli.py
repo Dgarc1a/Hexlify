@@ -81,5 +81,82 @@ class CliPreviewTests(unittest.TestCase):
             self.assertIn("codificação desconhecida", stderr.getvalue())
 
 
+class CliDiffTests(unittest.TestCase):
+    def test_diff_reports_changed_added_and_removed_bytes(self):
+        with tempfile.TemporaryDirectory() as directory:
+            original = Path(directory) / "original.bin"
+            modified = Path(directory) / "modified.bin"
+            original.write_bytes(b"ABCD")
+            modified.write_bytes(b"AXC!")
+            stdout = io.StringIO()
+            with contextlib.redirect_stdout(stdout):
+                result = main(["--diff", str(original), str(modified)])
+            self.assertEqual(result, 0)
+            report = stdout.getvalue()
+            self.assertIn("0x00000001", report)
+            self.assertIn("0x42", report)
+            self.assertIn("0x58", report)
+            self.assertIn("MODIFIED", report)
+
+    def test_diff_identical_files(self):
+        with tempfile.TemporaryDirectory() as directory:
+            original = Path(directory) / "original.bin"
+            modified = Path(directory) / "modified.bin"
+            original.write_bytes(b"same")
+            modified.write_bytes(b"same")
+            stdout = io.StringIO()
+            with contextlib.redirect_stdout(stdout):
+                result = main(["--diff", str(original), str(modified)])
+            self.assertEqual(result, 0)
+            self.assertIn("No differences found", stdout.getvalue())
+
+    def test_diff_can_save_report_without_ansi(self):
+        with tempfile.TemporaryDirectory() as directory:
+            original = Path(directory) / "original.bin"
+            modified = Path(directory) / "modified.bin"
+            report_path = Path(directory) / "report.txt"
+            original.write_bytes(b"A")
+            modified.write_bytes(b"B")
+            stderr = io.StringIO()
+            with contextlib.redirect_stderr(stderr):
+                result = main(["--diff", str(original), str(modified), "--color", "always", "-o", str(report_path)])
+            self.assertEqual(result, 0)
+            content = report_path.read_text(encoding="utf-8")
+            self.assertIn("MODIFIED", content)
+            self.assertNotIn("\033[", content)
+
+    def test_diff_prevents_output_overwriting_input(self):
+        with tempfile.TemporaryDirectory() as directory:
+            original = Path(directory) / "original.bin"
+            modified = Path(directory) / "modified.bin"
+            original.write_bytes(b"A")
+            modified.write_bytes(b"B")
+            stderr = io.StringIO()
+            with contextlib.redirect_stderr(stderr):
+                with self.assertRaises(SystemExit) as error:
+                    main(["--diff", str(original), str(modified), "-o", str(original)])
+            self.assertEqual(error.exception.code, 2)
+            self.assertEqual(original.read_bytes(), b"A")
+
+    def test_diff_rejects_incompatible_options(self):
+        with tempfile.TemporaryDirectory() as directory:
+            original = Path(directory) / "original.bin"
+            modified = Path(directory) / "modified.bin"
+            original.write_bytes(b"A")
+            modified.write_bytes(b"B")
+            stderr = io.StringIO()
+            with contextlib.redirect_stderr(stderr):
+                with self.assertRaises(SystemExit) as error:
+                    main(["--diff", str(original), str(modified), "--reverse"])
+            self.assertEqual(error.exception.code, 2)
+
+    def test_diff_requires_two_paths(self):
+        stderr = io.StringIO()
+        with contextlib.redirect_stderr(stderr):
+            with self.assertRaises(SystemExit) as error:
+                main(["--diff", "only-one.bin"])
+        self.assertEqual(error.exception.code, 2)
+
+
 if __name__ == "__main__":
     unittest.main()

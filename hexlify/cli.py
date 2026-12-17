@@ -7,6 +7,7 @@ from pathlib import Path
 from . import __version__
 from .converter import read_binary_file
 from .decoder import decode_hex_text
+from .diff import compare_bytes, format_diff_report
 from .filters import filter_nonprintable_bytes
 from .formatter import SUPPORTED_FORMATS, format_bytes, format_hexdump
 
@@ -31,7 +32,14 @@ def build_parser() -> argparse.ArgumentParser:
             "de texto com hexadecimal. --encoding ativa também a pré-visualização textual."
         ),
     )
-    parser.add_argument("input", help="Ficheiro binário ou entrada hexadecimal (com --reverse).")
+    parser.add_argument(
+        "input", nargs="?",
+        help="Ficheiro binário ou entrada hexadecimal (com --reverse). Não usar com --diff.",
+    )
+    parser.add_argument(
+        "--diff", nargs=2, metavar=("ORIGINAL", "MODIFIED"),
+        help="Compara dois ficheiros binários byte a byte, indicando offsets e diferenças.",
+    )
     parser.add_argument("-o", "--output", help="Ficheiro onde guardar o resultado.")
     parser.add_argument(
         "-l", "--line-length", type=positive_int, default=16,
@@ -74,6 +82,46 @@ def main(argv: list[str] | None = None) -> int:
     args = parser.parse_args(argv)
 
     try:
+        if args.diff:
+            if args.input is not None:
+                parser.error("não forneças INPUT posicional quando usares --diff")
+            if args.reverse or args.filter_nonprintable or args.show_ascii or args.encoding is not None:
+                parser.error(
+                    "--diff não pode ser combinado com --reverse, --filter-nonprintable, "
+                    "--show-ascii ou --encoding"
+                )
+            if args.format != "slashx" or args.line_length != 16:
+                parser.error("--format e --line-length não se aplicam ao modo --diff")
+
+            original_path = Path(args.diff[0])
+            modified_path = Path(args.diff[1])
+            original_data = read_binary_file(original_path)
+            modified_data = read_binary_file(modified_path)
+            comparison = compare_bytes(original_data, modified_data)
+
+            if args.output:
+                output_path = Path(args.output)
+                resolved_output = output_path.resolve()
+                if resolved_output in (original_path.resolve(), modified_path.resolve()):
+                    parser.error("--output não pode substituir um dos ficheiros comparados")
+                report = format_diff_report(
+                    comparison, str(original_path), str(modified_path), color=False
+                )
+                output_path.write_text(report + "\n", encoding="utf-8")
+                print(f"Relatório guardado em: {output_path}", file=sys.stderr)
+            else:
+                use_color = args.color == "always" or (
+                    args.color == "auto" and sys.stdout.isatty()
+                )
+                report = format_diff_report(
+                    comparison, str(original_path), str(modified_path), color=use_color
+                )
+                print(report)
+            return 0
+
+        if args.input is None:
+            parser.error("INPUT é obrigatório, exceto quando --diff é utilizado")
+
         if args.reverse:
             if args.filter_nonprintable:
                 parser.error("--filter-nonprintable não pode ser usado com --reverse")

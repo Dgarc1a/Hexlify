@@ -13,6 +13,7 @@
 - Select a text encoding for the preview, including UTF-8, ASCII, Latin-1, and CP1252.
 - Filter output to printable 7-bit ASCII bytes (`0x20..0x7e`).
 - Optionally colorize notable byte values in the terminal: null (`0x00`), line feed (`0x0a`), carriage return (`0x0d`), and other non-printable bytes.
+- Compare two binary files by byte offset, reporting modified, added, and removed bytes.
 - No runtime dependencies.
 
 ## Requirements
@@ -69,6 +70,20 @@ python3 -m hexlify examples/sample.bin --color never
 ```
 
 Color is disabled automatically when writing to `--output`, so ANSI escape sequences are never added to saved text files.
+
+Compare two binary files:
+
+```bash
+python3 -m hexlify --diff examples/original.bin examples/modified.bin
+```
+
+Save the comparison report to a text file:
+
+```bash
+python3 -m hexlify --diff examples/original.bin examples/modified.bin --output comparison.txt
+```
+
+The comparison is offset-based: each byte is compared with the byte at the same offset in the other file. Trailing bytes in the longer file are reported as added or removed. It does not attempt to realign bytes after insertions or deletions.
 
 Decode a hexadecimal string:
 

@@ -98,6 +98,45 @@ The color scheme highlights null bytes (`0x00`) in red, line feeds (`0x0a`) in y
 
 Color is automatically disabled when `--output` is used. Saved files therefore contain plain hexadecimal text without ANSI escape sequences.
 
+## Compare two binary files
+
+Use `--diff` followed by the original and modified file paths. Hexlify compares the files byte by byte at matching offsets and reports the offset, original value, modified value, and change type.
+
+```bash
+python3 -m hexlify --diff examples/original.bin examples/modified.bin
+```
+
+Example output (abbreviated):
+
+```text
+Binary comparison (offset-based)
+Original:  examples/original.bin (15 bytes)
+Modified:  examples/modified.bin (16 bytes)
+
+Offset      Original  Modified  Change
+----------  --------  --------  --------
+0x0000000b      0x33      0x34  MODIFIED
+0x0000000f        --      0x21  ADDED
+
+Summary
+  Different offsets: 2
+  Modified:         1
+  Added:            1
+  Removed:          0
+```
+
+Save the report instead of printing it: 
+
+```bash
+python3 -m hexlify --diff examples/original.bin examples/modified.bin --output comparison.txt
+```
+
+Use `--color`, `--color always`, or `--color never` to control terminal highlighting. ANSI color codes are disabled when saving a report with `--output`.
+
+**Comparison behavior:** Hexlify compares absolute offsets. If a byte is inserted or removed near the beginning of a file, subsequent bytes may also appear different because their offsets have shifted. The current comparison does not perform sequence alignment or identify insertion points. It never modifies either input file.
+
+`--diff` can be combined with `--output` and `--color`. Conversion and inspection options such as `--reverse`, `--format`, `--line-length`, `--show-ascii`, `--encoding`, and `--filter-nonprintable` do not apply to comparison mode.
+
 ## Reverse: hexadecimal string to binary
 
 Use single quotes around a `\x..` string so the shell passes the backslashes literally:

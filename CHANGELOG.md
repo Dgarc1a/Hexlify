@@ -1,5 +1,20 @@
 # Changelog
 
+## 0.4.0 - 2026-12-13
+
+### Added
+- `--diff ORIGINAL MODIFIED` to compare binary files byte by byte at matching offsets.
+- Per-difference reporting with offset, original byte, modified byte, and change type (`MODIFIED`, `ADDED`, or `REMOVED`).
+- Summary counts for changed, added, and removed offsets, plus original and modified file sizes.
+- Optional color highlighting in comparison reports, reusing `--color`.
+- `--output` support for saving comparison reports as plain text.
+- Sample binary files and automated tests covering identical files, modifications, size differences, CLI output, and overwrite protection.
+
+### Behavior
+- Comparison is offset-based and does not attempt to realign content after insertions or deletions.
+- Comparison mode never modifies the two input files.
+- Conversion and inspection-only options are rejected in comparison mode.
+
 ## 0.3.0 - 2026-12-13
 
 ### Added

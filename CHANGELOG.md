@@ -1,5 +1,22 @@
 # Changelog
 
+## 0.6.0 - 2026-12-13
+
+### Added
+- `--hash [ALGORITHM]` to calculate MD5, SHA-1, SHA-256, or SHA-512; omitting the algorithm calculates all four.
+- Streaming file hashing with bounded memory use and a default 1 MiB read chunk.
+- `--verify-hash ALGORITHM EXPECTED` to check a file against a known digest.
+- `--compare-hash FILE1 FILE2` to compare file hashes, using SHA-256 by default.
+- `--hash all` support in hash comparison mode.
+- Plain-text report export with `--output`, including protections against overwriting input files.
+- Exit status `0` for successful verification/matching and `1` for mismatches or operational hash errors.
+- Automated tests for known digest vectors, empty files, chunked reads, malformed digests, matching/mismatching files, CLI behavior, and output safety.
+
+### Security notes
+- MD5 and SHA-1 are provided for legacy compatibility and identification workflows, not security-sensitive collision-resistant verification.
+- SHA-256 is the default for comparing file hashes; SHA-256 and SHA-512 are recommended for modern integrity checks.
+- A digest does not prove file origin or safety. Verification is meaningful only when the expected digest comes from a trusted source.
+
 ## 0.5.0 - 2026-12-13
 
 ### Added

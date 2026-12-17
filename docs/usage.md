@@ -188,6 +188,75 @@ The included `examples/entropy_demo.bin` contains a repeated-byte block followed
 
 `--diff` can be combined with `--output` and `--color`. Conversion and inspection options such as `--reverse`, `--format`, `--line-length`, `--show-ascii`, `--encoding`, and `--filter-nonprintable` do not apply to comparison mode.
 
+## Calculate file hashes
+
+Use `--hash` to calculate a digest. Supported algorithms are `md5`, `sha1`, `sha256`, and `sha512`:
+
+```bash
+python3 -m hexlify examples/sample.bin --hash sha256
+python3 -m hexlify examples/sample.bin --hash sha512
+```
+
+When `--hash` is supplied without an algorithm, Hexlify calculates all four supported hashes:
+
+```bash
+python3 -m hexlify examples/sample.bin --hash
+```
+
+Hashing uses streaming reads (1 MiB chunks by default), so Hexlify does not need to load the entire file into memory. To save the report as text:
+
+```bash
+python3 -m hexlify examples/sample.bin --hash sha256 --output hashes.txt
+```
+
+The output file cannot be the same as the input file. Colorization is only used in terminal output; saved reports contain no ANSI escape sequences.
+
+## Verify a file against an expected hash
+
+Use `--verify-hash` with an algorithm and its expected hexadecimal digest:
+
+```bash
+python3 -m hexlify examples/sample.bin --verify-hash sha256 <expected-digest>
+```
+
+The report displays the expected digest, the digest calculated from the file, and `MATCH` or `MISMATCH`. The command returns exit code `0` when the digest matches and `1` when it does not match or verification cannot be completed. Invalid algorithm names or malformed digest values are reported as errors.
+
+You can save the verification result:
+
+```bash
+python3 -m hexlify examples/sample.bin --verify-hash sha256 <expected-digest> --output verification.txt
+```
+
+## Compare hashes of two files
+
+Use `--compare-hash` to calculate and compare digests for two files. SHA-256 is the default:
+
+```bash
+python3 -m hexlify --compare-hash examples/original.bin examples/modified.bin
+```
+
+Choose a different algorithm:
+
+```bash
+python3 -m hexlify --compare-hash file1.bin file2.bin --hash sha512
+```
+
+Compare all supported algorithms:
+
+```bash
+python3 -m hexlify --compare-hash file1.bin file2.bin --hash all
+```
+
+Each algorithm reports `MATCH` or `DIFFERENT`. The command returns `0` only when the selected digest or digests match; otherwise it returns `1`. Save the report with `--output`:
+
+```bash
+python3 -m hexlify --compare-hash file1.bin file2.bin --output hash-comparison.txt
+```
+
+The output path cannot overwrite either input file. Hash comparison compares digests, not file metadata or file names.
+
+**Security note:** MD5 and SHA-1 are included for backwards compatibility and legacy identification, but their collision weaknesses make them unsuitable when collision resistance is required. Prefer SHA-256 or SHA-512 for modern integrity checks. Hash equality does not prove the origin or safety of a file; use a trusted expected digest and a trustworthy source.
+
 ## Reverse: hexadecimal string to binary
 
 Use single quotes around a `\x..` string so the shell passes the backslashes literally:

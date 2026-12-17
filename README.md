@@ -15,13 +15,26 @@
 - Optionally colorize notable byte values in the terminal: null (`0x00`), line feed (`0x0a`), carriage return (`0x0d`), and other non-printable bytes.
 - Compare two binary files by byte offset, reporting modified, added, and removed bytes.
 - Calculate global and per-block Shannon entropy to inspect byte-distribution patterns.
+- Calculate MD5, SHA-1, SHA-256, and SHA-512 file digests using streaming reads.
+- Verify a file against an expected digest and compare hashes between two files.
 - No runtime dependencies.
 
 ## Requirements
 
 - Python 3.10 or newer
 
-## Run from source
+## Install
+
+Create and activate a virtual environment, then install Hexlify from the project directory:
+
+```bash
+python3 -m venv .venv
+source .venv/bin/activate
+python -m pip install .
+hexlify --help
+```
+
+To run directly from source without installing:
 
 ```bash
 python3 -m hexlify --help
@@ -96,6 +109,41 @@ Save the entropy report as plain text:
 ```bash
 python3 -m hexlify examples/sample.bin --entropy --output entropy-report.txt
 ```
+
+Calculate a SHA-256 digest:
+
+```bash
+python3 -m hexlify examples/sample.bin --hash sha256
+```
+
+Calculate all supported digests (MD5, SHA-1, SHA-256, and SHA-512):
+
+```bash
+python3 -m hexlify examples/sample.bin --hash
+```
+
+Verify a file against an expected digest. The command returns exit code `0` for a match and `1` for a mismatch or verification error:
+
+```bash
+python3 -m hexlify examples/sample.bin --verify-hash sha256 <expected-digest>
+```
+
+Compare two files by SHA-256 by default:
+
+```bash
+python3 -m hexlify --compare-hash examples/original.bin examples/modified.bin
+```
+
+Choose another algorithm or compare using every supported algorithm:
+
+```bash
+python3 -m hexlify --compare-hash file1.bin file2.bin --hash sha512
+python3 -m hexlify --compare-hash file1.bin file2.bin --hash all
+```
+
+Hash and verification reports can be saved with `--output`. The output path cannot replace an input file. Hashes are calculated incrementally in chunks, so large files do not need to be loaded fully into memory.
+
+**Hash security note:** MD5 and SHA-1 are included for compatibility with legacy systems and file-identification workflows. They have known collision weaknesses and should not be used where collision resistance is a security requirement. Prefer SHA-256 or SHA-512 for modern integrity checks. A digest confirms that data matches a known digest; it does not establish who created the file or whether the file is safe.
 
 Entropy is measured in bits per byte, from 0 to 8. Per-block values can help locate regions with different byte distributions. High entropy does not by itself prove that data is encrypted, compressed, or malicious. Empty files are reported as N/A.
 The bundled `examples/entropy_demo.bin` is deliberately constructed with one block containing a repeated byte and a second block containing every possible byte value once; this demonstrates block entropies of 0 and 8 bits/byte.

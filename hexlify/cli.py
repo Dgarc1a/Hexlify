@@ -10,6 +10,16 @@ from .decoder import decode_hex_text
 from .diff import compare_bytes, format_diff_report
 from .entropy import analyze_entropy, format_entropy_report
 from .filters import filter_nonprintable_bytes
+from .hashes import (
+    DEFAULT_HASH,
+    SUPPORTED_HASHES,
+    calculate_file_hashes,
+    compare_file_hashes,
+    format_hash_comparison_report,
+    format_hash_report,
+    format_verification_report,
+    verify_file_hash,
+)
 from .formatter import SUPPORTED_FORMATS, format_bytes, format_hexdump
 
 
@@ -27,15 +37,16 @@ def positive_int(value: str) -> int:
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         prog="hexlify",
-        description="Converte, descodifica e inspeciona ficheiros binários.",
+        description="Converte, descodifica, calcula hashes e inspeciona ficheiros binários.",
         epilog=(
             "Na conversão reversa, INPUT pode ser uma string hexadecimal ou um ficheiro "
-            "de texto com hexadecimal. --encoding ativa também a pré-visualização textual."
+            "de texto com hexadecimal. --encoding ativa também a pré-visualização textual. "
+            "--hash calcula digests; --verify-hash verifica um digest conhecido."
         ),
     )
     parser.add_argument(
         "input", nargs="?",
-        help="Ficheiro binário ou entrada hexadecimal (com --reverse). Não usar com --diff.",
+        help="Ficheiro binário ou entrada hexadecimal (com --reverse). Não usar com --diff ou --compare-hash.",
     )
     parser.add_argument(
         "--diff", nargs=2, metavar=("ORIGINAL", "MODIFIED"),
@@ -79,6 +90,19 @@ def build_parser() -> argparse.ArgumentParser:
         help="Tamanho dos blocos para a análise de entropia (padrão: 256 bytes).",
     )
     parser.add_argument(
+        "--hash", nargs="?", const="all", choices=(*SUPPORTED_HASHES, "all"),
+        metavar="ALGORITHM",
+        help="Calcula um hash (md5, sha1, sha256, sha512); sem valor, calcula todos.",
+    )
+    parser.add_argument(
+        "--verify-hash", nargs=2, metavar=("ALGORITHM", "EXPECTED"),
+        help="Verifica o hash esperado de INPUT, por exemplo: --verify-hash sha256 <digest>.",
+    )
+    parser.add_argument(
+        "--compare-hash", nargs=2, metavar=("FILE1", "FILE2"),
+        help="Compara os hashes de dois ficheiros; usa SHA-256 por padrão ou --hash.",
+    )
+    parser.add_argument(
         "-r", "--reverse", action="store_true",
         help="Descodifica hexadecimal e grava os bytes originais.",
     )
@@ -95,10 +119,10 @@ def main(argv: list[str] | None = None) -> int:
             if args.input is not None:
                 parser.error("não forneças INPUT posicional quando usares --diff")
             if (args.reverse or args.filter_nonprintable or args.show_ascii
-                    or args.encoding is not None or args.entropy or args.entropy_block_size is not None):
+                    or args.encoding is not None or args.entropy or args.entropy_block_size is not None
+                    or args.hash is not None or args.verify_hash or args.compare_hash):
                 parser.error(
-                    "--diff não pode ser combinado com --reverse, --filter-nonprintable, "
-                    "--show-ascii, --encoding ou opções de entropia"
+                    "--diff não pode ser combinado com opções de conversão, entropia ou hash"
                 )
             if args.format != "slashx" or args.line_length != 16:
                 parser.error("--format e --line-length não se aplicam ao modo --diff")
@@ -129,8 +153,87 @@ def main(argv: list[str] | None = None) -> int:
                 print(report)
             return 0
 
+        if args.compare_hash:
+            if args.input is not None:
+                parser.error("não forneças INPUT posicional quando usares --compare-hash")
+            if args.verify_hash:
+                parser.error("--compare-hash não pode ser combinado com --verify-hash")
+            if (args.reverse or args.filter_nonprintable or args.show_ascii
+                    or args.encoding is not None or args.entropy or args.entropy_block_size is not None):
+                parser.error("--compare-hash não pode ser combinado com opções de conversão ou entropia")
+            if args.format != "slashx" or args.line_length != 16:
+                parser.error("--format e --line-length não se aplicam ao modo --compare-hash")
+
+            first_path, second_path = (Path(item) for item in args.compare_hash)
+            algorithms = SUPPORTED_HASHES if args.hash == "all" else (args.hash or DEFAULT_HASH,)
+            comparisons = compare_file_hashes(first_path, second_path, algorithms)
+            use_color = args.color == "always" or (
+                args.color == "auto" and sys.stdout.isatty()
+            )
+            if args.output:
+                output_path = Path(args.output)
+                if output_path.resolve() in (first_path.resolve(), second_path.resolve()):
+                    parser.error("--output não pode substituir um dos ficheiros comparados")
+                report = format_hash_comparison_report(
+                    comparisons, str(first_path), str(second_path), color=False
+                )
+                output_path.write_text(report + "\n", encoding="utf-8")
+                print(f"Relatório de comparação de hashes guardado em: {output_path}", file=sys.stderr)
+            else:
+                report = format_hash_comparison_report(
+                    comparisons, str(first_path), str(second_path), color=use_color
+                )
+                print(report)
+            return 0 if all(item.matches for item in comparisons) else 1
+
         if args.input is None:
-            parser.error("INPUT é obrigatório, exceto quando --diff é utilizado")
+            if args.hash is not None or args.verify_hash:
+                parser.error("INPUT é obrigatório para calcular ou verificar hashes")
+            parser.error("INPUT é obrigatório, exceto quando --diff ou --compare-hash é utilizado")
+
+        if args.hash is not None or args.verify_hash:
+            if args.hash is not None and args.verify_hash:
+                parser.error("usa --hash ou --verify-hash; não ambos")
+            if (args.reverse or args.filter_nonprintable or args.show_ascii
+                    or args.encoding is not None or args.entropy or args.entropy_block_size is not None):
+                parser.error("as opções de hash não podem ser combinadas com opções de conversão ou entropia")
+            if args.format != "slashx" or args.line_length != 16:
+                parser.error("--format e --line-length não se aplicam à análise de hashes")
+
+            input_path = Path(args.input)
+            use_color = args.color == "always" or (
+                args.color == "auto" and sys.stdout.isatty()
+            )
+            if args.output:
+                output_path = Path(args.output)
+                if output_path.resolve() == input_path.resolve():
+                    parser.error("--output não pode substituir o ficheiro analisado")
+                use_color = False
+
+            if args.verify_hash:
+                algorithm, expected = args.verify_hash
+                verification = verify_file_hash(input_path, algorithm, expected)
+                report = format_verification_report(
+                    verification, str(input_path), color=use_color
+                )
+                exit_code = 0 if verification.matches else 1
+            else:
+                algorithms = SUPPORTED_HASHES if args.hash == "all" else (args.hash,)
+                results = calculate_file_hashes(input_path, algorithms)
+                report = format_hash_report(
+                    results,
+                    file_path=str(input_path),
+                    file_size=input_path.stat().st_size,
+                    color=use_color,
+                )
+                exit_code = 0
+
+            if args.output:
+                output_path.write_text(report + "\n", encoding="utf-8")
+                print(f"Relatório de hashes guardado em: {output_path}", file=sys.stderr)
+            else:
+                print(report)
+            return exit_code
 
         if args.entropy_block_size is not None and not args.entropy:
             parser.error("--entropy-block-size requer --entropy")

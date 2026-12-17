@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from collections import Counter
+from pathlib import Path
 from dataclasses import dataclass
 from math import log2
 
@@ -62,6 +63,15 @@ def shannon_entropy(data: bytes) -> float | None:
     )
 
 
+def _entropy_from_counts(frequencies: Counter[int], total: int) -> float | None:
+    if total == 0:
+        return None
+    return -sum(
+        (count / total) * log2(count / total)
+        for count in frequencies.values()
+    )
+
+
 def analyze_entropy(data: bytes, block_size: int = 256) -> EntropyReport:
     """Calculate global Shannon entropy and entropy for consecutive blocks.
 
@@ -86,6 +96,62 @@ def analyze_entropy(data: bytes, block_size: int = 256) -> EntropyReport:
         global_entropy=shannon_entropy(data),
         block_size=block_size,
         blocks=blocks,
+    )
+
+
+def analyze_entropy_file(
+    file_path: str | Path, block_size: int = 256, chunk_size: int = 1024 * 1024
+) -> EntropyReport:
+    """Analyse a file incrementally, keeping memory bounded by chunk/block size.
+
+    The global histogram is accumulated across the whole file. Per-block
+    histograms are calculated for consecutive, non-overlapping blocks.
+    """
+    if not isinstance(block_size, int) or isinstance(block_size, bool) or block_size <= 0:
+        raise ValueError("block_size tem de ser um número inteiro positivo")
+    if not isinstance(chunk_size, int) or isinstance(chunk_size, bool) or chunk_size <= 0:
+        raise ValueError("chunk_size tem de ser um número inteiro positivo")
+
+    global_counts: Counter[int] = Counter()
+    blocks: list[EntropyBlock] = []
+    total_size = 0
+    pending = bytearray()
+
+    with Path(file_path).open("rb") as source:
+        while True:
+            chunk = source.read(chunk_size)
+            if not chunk:
+                break
+            global_counts.update(chunk)
+            total_size += len(chunk)
+            pending.extend(chunk)
+
+            while len(pending) >= block_size:
+                block = bytes(pending[:block_size])
+                del pending[:block_size]
+                blocks.append(
+                    EntropyBlock(
+                        offset=total_size - len(pending) - len(block),
+                        size=len(block),
+                        entropy=shannon_entropy(block) or 0.0,
+                    )
+                )
+
+    if pending:
+        block = bytes(pending)
+        blocks.append(
+            EntropyBlock(
+                offset=total_size - len(block),
+                size=len(block),
+                entropy=shannon_entropy(block) or 0.0,
+            )
+        )
+
+    return EntropyReport(
+        total_size=total_size,
+        global_entropy=_entropy_from_counts(global_counts, total_size),
+        block_size=block_size,
+        blocks=tuple(blocks),
     )
 
 

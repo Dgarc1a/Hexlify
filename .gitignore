@@ -7,3 +7,5 @@ dist/
 *.egg-info/
 .pytest_cache/
 .coverage
+*.whl
+*.tar.gz

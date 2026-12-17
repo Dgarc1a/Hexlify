@@ -1,5 +1,13 @@
 # Usage Guide
 
+## Check the installed version
+
+```bash
+python3 -m hexlify --version
+# or, after installation:
+hexlify --version
+```
+
 ## Run without installing
 
 From the repository root:
@@ -182,7 +190,7 @@ Use `--color`, `--color always`, or `--color never` for terminal presentation. A
 
 **Interpretation:** entropy describes the distribution of byte values in the measured data. A low value can occur in repetitive or structured content; a high value can occur in compressed or encrypted content, but also in other data. Entropy alone cannot identify encryption, compression, malware, or intent. For small blocks, values can vary substantially because fewer bytes contribute to the measurement. Empty files have no byte distribution, so global entropy is shown as N/A.
 
-Entropy analysis uses the original input bytes and cannot be combined with `--reverse`, `--filter-nonprintable`, `--show-ascii`, or `--encoding`. The conversion-only options `--format` and `--line-length` do not apply to entropy reports.
+File-based entropy analysis reads the source incrementally, accumulating a global byte histogram and processing consecutive blocks. Its memory use is bounded by the configured block size and read buffer, apart from the report data. Entropy analysis uses the original input bytes and cannot be combined with `--reverse`, `--filter-nonprintable`, `--show-ascii`, or `--encoding`. The conversion-only options `--format` and `--line-length` do not apply to entropy reports.
 
 The included `examples/entropy_demo.bin` contains a repeated-byte block followed by a block containing every possible byte value once. Its expected report is saved as `examples/expected_entropy_output.txt`.
 
@@ -290,3 +298,18 @@ No output from `cmp` means the files are identical.
 ```bash
 python3 -m unittest discover -s tests -v
 ```
+
+
+## Exit codes
+
+| Exit code | Meaning |
+|---|---|
+| `0` | Operation completed successfully; hash verification/comparison matched where applicable. |
+| `1` | Runtime error, or a hash verification/comparison did not match. |
+| `2` | Invalid command-line arguments or incompatible options. |
+
+## Input and output safety
+
+Hexlify does not execute input files. Inspection commands do not modify source files. The CLI refuses an output path that resolves to an input file for conversion, reverse conversion, entropy, hash, and comparison workflows. Use a separate destination path for generated reports or binary output.
+
+Conversion and offset-based binary comparison currently load their input data into memory. Hashing and file-based entropy analysis use incremental reads and are preferable when analysing very large files.

@@ -80,6 +80,30 @@ class CliPreviewTests(unittest.TestCase):
             self.assertEqual(result, 1)
             self.assertIn("codificação desconhecida", stderr.getvalue())
 
+    def test_conversion_prevents_output_overwriting_input(self):
+        with tempfile.TemporaryDirectory() as directory:
+            sample = Path(directory) / "sample.bin"
+            original = bytes([0]) + b"binary" + bytes([255]) + b"data"
+            sample.write_bytes(original)
+            stderr = io.StringIO()
+            with contextlib.redirect_stderr(stderr):
+                with self.assertRaises(SystemExit) as error:
+                    main([str(sample), "--output", str(sample)])
+            self.assertEqual(error.exception.code, 2)
+            self.assertEqual(sample.read_bytes(), original)
+
+    def test_reverse_prevents_output_overwriting_hex_input(self):
+        with tempfile.TemporaryDirectory() as directory:
+            sample = Path(directory) / "sample.hex"
+            original = r"\x41\x42"
+            sample.write_text(original, encoding="utf-8")
+            stderr = io.StringIO()
+            with contextlib.redirect_stderr(stderr):
+                with self.assertRaises(SystemExit) as error:
+                    main([str(sample), "--reverse", "--output", str(sample)])
+            self.assertEqual(error.exception.code, 2)
+            self.assertEqual(sample.read_text(encoding="utf-8"), original)
+
 
 class CliDiffTests(unittest.TestCase):
     def test_diff_reports_changed_added_and_removed_bytes(self):

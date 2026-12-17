@@ -4,13 +4,28 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "hexlify-utility"
-version = "0.6.0"
-description = "CLI utility for converting, decoding, inspecting, comparing, hashing, and analysing binary data"
+version = "1.0.0"
+description = "Lightweight command-line utility for binary data conversion and inspection"
 readme = "README.md"
 requires-python = ">=3.10"
 license = "MIT"
 authors = [{name = "Domingos Garcia"}]
 dependencies = []
+classifiers = [
+    "Development Status :: 5 - Production/Stable",
+    "Environment :: Console",
+    "Intended Audience :: Developers",
+    "Intended Audience :: Information Technology",
+    "Operating System :: OS Independent",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3.10",
+    "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
+    "Programming Language :: Python :: 3.13",
+    "Topic :: Security",
+    "Topic :: Utilities",
+]
+keywords = ["hexadecimal", "binary", "cli", "hexdump", "security", "reverse-engineering"]
 
 [project.scripts]
 hexlify = "hexlify.cli:main"

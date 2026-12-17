@@ -1,169 +1,198 @@
 # Hexlify
 
-**Hexlify** is a lightweight command-line utility for converting, decoding, and inspecting binary data. It is useful for developers, security practitioners, and researchers who need to represent byte sequences in common hexadecimal formats.
+**Hexlify** is a lightweight, dependency-free command-line utility for converting,
+decoding, and inspecting binary data. It provides common hexadecimal representations,
+byte-level comparison, Shannon entropy measurements, and cryptographic file hashes.
+
+- **Version:** 1.0.0
+- **Python:** 3.10+
+- **Runtime dependencies:** none
+- **License:** MIT
 
 ## Features
 
-- Convert binary files to hexadecimal text.
-- Choose between `slashx`, `0x`, `raw`, and `space` output formats.
-- Configure the number of bytes represented per line.
-- Save hexadecimal output to a file.
-- Decode hexadecimal strings or text files back into binary files.
-- Inspect files with offsets, hexadecimal bytes, and a printable-text preview.
-- Select a text encoding for the preview, including UTF-8, ASCII, Latin-1, and CP1252.
-- Filter output to printable 7-bit ASCII bytes (`0x20..0x7e`).
-- Optionally colorize notable byte values in the terminal: null (`0x00`), line feed (`0x0a`), carriage return (`0x0d`), and other non-printable bytes.
-- Compare two binary files by byte offset, reporting modified, added, and removed bytes.
-- Calculate global and per-block Shannon entropy to inspect byte-distribution patterns.
-- Calculate MD5, SHA-1, SHA-256, and SHA-512 file digests using streaming reads.
-- Verify a file against an expected digest and compare hashes between two files.
-- No runtime dependencies.
+- Convert binary files to `\x41`, `0x41`, `4141`, or `41 41` representations.
+- Control the number of bytes displayed per line and save output to a text file.
+- Decode hexadecimal strings or text files back into their original bytes.
+- Display offsets and printable-text previews with selectable encodings.
+- Optionally filter to printable 7-bit ASCII or colorize notable bytes in the terminal.
+- Compare two files byte by byte at matching offsets.
+- Calculate global and per-block Shannon entropy using streaming file reads.
+- Calculate, verify, and compare MD5, SHA-1, SHA-256, and SHA-512 digests.
+- Run on Python 3.10+ without third-party runtime dependencies.
 
-## Requirements
+## Installation
 
-- Python 3.10 or newer
-
-## Install
-
-Create and activate a virtual environment, then install Hexlify from the project directory:
+### Install from a source checkout
 
 ```bash
+git clone <YOUR-REPOSITORY-URL>
+cd <YOUR-REPOSITORY-DIRECTORY>
 python3 -m venv .venv
 source .venv/bin/activate
 python -m pip install .
-hexlify --help
+hexlify --version
 ```
 
-To run directly from source without installing:
+Replace the repository placeholders with the URL and directory you publish on GitHub.
+
+### Run without installing
+
+From the project root:
 
 ```bash
 python3 -m hexlify --help
 ```
 
-## Examples
+## Quick start
 
-Convert a binary file:
-
-```bash
-python3 -m hexlify examples/sample.bin
-```
-
-Choose an output format:
+Convert a binary file to the default `\x..` representation:
 
 ```bash
-python3 -m hexlify examples/sample.bin --format space
+hexlify sample.bin
 ```
 
-Show a hexadecimal dump with an ASCII preview:
+Choose a format and line length:
 
 ```bash
-python3 -m hexlify examples/sample.bin --show-ascii
+hexlify sample.bin --format space --line-length 8
 ```
 
-Use a different text encoding (this also enables the preview):
+Save the representation:
 
 ```bash
-python3 -m hexlify examples/sample.bin --encoding utf-8
-python3 -m hexlify examples/sample.bin --encoding latin-1 --line-length 8
+hexlify sample.bin --output sample.hex
 ```
 
-Filter out bytes that are not printable 7-bit ASCII:
+Decode it back to binary and verify that the bytes match:
 
 ```bash
-python3 -m hexlify examples/sample.bin --filter-nonprintable
+hexlify sample.hex --reverse --output restored.bin
+cmp sample.bin restored.bin
 ```
 
-> **Note:** filtering changes the represented byte sequence. It removes all bytes outside `0x20..0x7e`; it does not modify the source file. Do not use the filtered output when an exact byte-for-byte representation is required.
+## Feature examples
 
-Highlight special bytes in the terminal:
+### Hexadecimal formats
+
+| Option | Example for bytes `41 42` |
+|---|---|
+| `--format slashx` | `\x41\x42` |
+| `--format 0x` | `0x41 0x42` |
+| `--format raw` | `4142` |
+| `--format space` | `41 42` |
+
+### ASCII preview and encoding
 
 ```bash
-python3 -m hexlify examples/sample.bin --color
-python3 -m hexlify examples/sample.bin --color always --show-ascii
-python3 -m hexlify examples/sample.bin --color never
+hexlify sample.bin --show-ascii
+hexlify sample.bin --encoding utf-8
+hexlify sample.bin --encoding latin-1 --line-length 8
 ```
 
-Color is disabled automatically when writing to `--output`, so ANSI escape sequences are never added to saved text files.
+The preview is for inspection. Hexadecimal output retains the original bytes.
+With multibyte encodings, preview characters do not necessarily map one-to-one
+onto byte offsets.
 
-Compare two binary files:
+### Printable-byte filter
 
 ```bash
-python3 -m hexlify --diff examples/original.bin examples/modified.bin
+hexlify sample.bin --filter-nonprintable
 ```
 
-Save the comparison report to a text file:
+This retains only ASCII bytes in the range `0x20..0x7e`. It changes the represented
+sequence and must not be used when an exact byte-for-byte representation is required.
+The source file is not modified.
+
+### Terminal colorization
 
 ```bash
-python3 -m hexlify --diff examples/original.bin examples/modified.bin --output comparison.txt
+hexlify sample.bin --color
+hexlify sample.bin --color always --show-ascii
+hexlify sample.bin --color never
 ```
 
-Analyse Shannon entropy globally and in consecutive blocks (default: 256 bytes):
+The color scheme highlights null (`0x00`), line feed (`0x0a`), carriage return
+(`0x0d`), and other non-printable bytes. Color is disabled for saved reports, so
+ANSI escape sequences are not written to output files.
+
+### Binary comparison
 
 ```bash
-python3 -m hexlify examples/entropy_demo.bin --entropy
-python3 -m hexlify examples/sample.bin --entropy --entropy-block-size 64
+hexlify --diff original.bin modified.bin
+hexlify --diff original.bin modified.bin --output comparison.txt
 ```
 
-Save the entropy report as plain text:
+Comparison is offset-based: bytes at the same absolute offset are compared.
+Trailing bytes are reported as added or removed. The tool does not realign data
+after insertions or deletions.
+
+### Shannon entropy
 
 ```bash
-python3 -m hexlify examples/sample.bin --entropy --output entropy-report.txt
+hexlify sample.bin --entropy
+hexlify sample.bin --entropy --entropy-block-size 512
+hexlify sample.bin --entropy --output entropy-report.txt
 ```
 
-Calculate a SHA-256 digest:
+Entropy is measured in bits per byte, from 0 to 8. The file is read incrementally.
+High entropy does not prove that data is encrypted, compressed, or malicious;
+interpret the result alongside other evidence. Empty files have undefined entropy
+and are reported as N/A.
+
+### File hashes
+
+Calculate SHA-256 or all supported digests:
 
 ```bash
-python3 -m hexlify examples/sample.bin --hash sha256
+hexlify sample.bin --hash sha256
+hexlify sample.bin --hash
 ```
 
-Calculate all supported digests (MD5, SHA-1, SHA-256, and SHA-512):
+Verify a known digest:
 
 ```bash
-python3 -m hexlify examples/sample.bin --hash
+hexlify sample.bin --verify-hash sha256 <EXPECTED_DIGEST>
 ```
 
-Verify a file against an expected digest. The command returns exit code `0` for a match and `1` for a mismatch or verification error:
+Compare two files by digest:
 
 ```bash
-python3 -m hexlify examples/sample.bin --verify-hash sha256 <expected-digest>
+hexlify --compare-hash original.bin modified.bin
+hexlify --compare-hash original.bin modified.bin --hash all
 ```
 
-Compare two files by SHA-256 by default:
+Hash calculation uses streaming reads. MD5 and SHA-1 are provided for legacy
+compatibility and identification, but have known collision weaknesses. Prefer
+SHA-256 or SHA-512 when collision resistance is required. A matching digest does
+not establish file origin or safety; obtain the expected digest from a trusted source.
 
-```bash
-python3 -m hexlify --compare-hash examples/original.bin examples/modified.bin
-```
+## Safety and data handling
 
-Choose another algorithm or compare using every supported algorithm:
+- Hexlify does not execute input files or generated byte sequences.
+- Source files are opened for reading and are not modified by inspection operations.
+- The CLI prevents `--output` from resolving to the input path in conversion,
+  reverse-conversion, entropy, and hash workflows, and prevents report output from
+  replacing files used in comparison workflows.
+- Conversion and offset-based comparison currently read their input data into memory.
+  For very large files, hashing and entropy analysis are the more memory-efficient
+  analysis modes.
+- Filtering removes bytes from the representation; use it only when that behavior
+  is intended.
 
-```bash
-python3 -m hexlify --compare-hash file1.bin file2.bin --hash sha512
-python3 -m hexlify --compare-hash file1.bin file2.bin --hash all
-```
+## Documentation
 
-Hash and verification reports can be saved with `--output`. The output path cannot replace an input file. Hashes are calculated incrementally in chunks, so large files do not need to be loaded fully into memory.
+See [docs/usage.md](docs/usage.md) for the complete command reference.
 
-**Hash security note:** MD5 and SHA-1 are included for compatibility with legacy systems and file-identification workflows. They have known collision weaknesses and should not be used where collision resistance is a security requirement. Prefer SHA-256 or SHA-512 for modern integrity checks. A digest confirms that data matches a known digest; it does not establish who created the file or whether the file is safe.
-
-Entropy is measured in bits per byte, from 0 to 8. Per-block values can help locate regions with different byte distributions. High entropy does not by itself prove that data is encrypted, compressed, or malicious. Empty files are reported as N/A.
-The bundled `examples/entropy_demo.bin` is deliberately constructed with one block containing a repeated byte and a second block containing every possible byte value once; this demonstrates block entropies of 0 and 8 bits/byte.
-
-The comparison is offset-based: each byte is compared with the byte at the same offset in the other file. Trailing bytes in the longer file are reported as added or removed. It does not attempt to realign bytes after insertions or deletions.
-
-Decode a hexadecimal string:
-
-```bash
-python3 -m hexlify '\x41\x42\x43' --reverse --output decoded.bin
-```
-
-For the complete command reference, see [Usage Guide](docs/usage.md).
-
-## Tests
+## Development and tests
 
 ```bash
 python3 -m unittest discover -s tests -v
 ```
 
+Contribution guidance: [CONTRIBUTING.md](CONTRIBUTING.md). Security reporting:
+[SECURITY.md](SECURITY.md).
+
 ## License
 
-This project is licensed under the MIT License. See [LICENSE](LICENSE).
+Hexlify is distributed under the MIT License. See [LICENSE](LICENSE).

@@ -1,7 +1,10 @@
-import math
+import tempfile
 import unittest
+from pathlib import Path
 
-from hexlify.entropy import analyze_entropy, format_entropy_report, shannon_entropy
+from hexlify.entropy import (
+    analyze_entropy, analyze_entropy_file, format_entropy_report, shannon_entropy
+)
 
 
 class ShannonEntropyTests(unittest.TestCase):
@@ -89,6 +92,35 @@ class AnalyzeEntropyTests(unittest.TestCase):
         colored = format_entropy_report(report, color=True)
         self.assertNotIn("\033[", plain)
         self.assertIn("\033[1;33m", colored)
+
+
+class AnalyzeEntropyFileTests(unittest.TestCase):
+    def test_streaming_file_matches_in_memory_analysis_across_read_boundaries(self):
+        data = (b"ABCD" * 7) + bytes(range(19)) + (b"Z" * 3)
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "sample.bin"
+            path.write_bytes(data)
+            streamed = analyze_entropy_file(path, block_size=8, chunk_size=5)
+        expected = analyze_entropy(data, block_size=8)
+        self.assertEqual(streamed, expected)
+
+    def test_streaming_empty_file(self):
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "empty.bin"
+            path.write_bytes(b"")
+            result = analyze_entropy_file(path, block_size=4, chunk_size=3)
+        self.assertEqual(result.total_size, 0)
+        self.assertIsNone(result.global_entropy)
+        self.assertEqual(result.blocks, ())
+
+    def test_streaming_rejects_invalid_sizes(self):
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "sample.bin"
+            path.write_bytes(b"ABC")
+            for block_size, chunk_size in ((0, 4), (4, 0), (True, 4), (4, False)):
+                with self.subTest(block_size=block_size, chunk_size=chunk_size):
+                    with self.assertRaises(ValueError):
+                        analyze_entropy_file(path, block_size, chunk_size)
 
 
 if __name__ == "__main__":

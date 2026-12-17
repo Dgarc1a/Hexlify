@@ -8,7 +8,7 @@ from . import __version__
 from .converter import read_binary_file
 from .decoder import decode_hex_text
 from .diff import compare_bytes, format_diff_report
-from .entropy import analyze_entropy, format_entropy_report
+from .entropy import analyze_entropy_file, format_entropy_report
 from .filters import filter_nonprintable_bytes
 from .hashes import (
     DEFAULT_HASH,
@@ -248,9 +248,8 @@ def main(argv: list[str] | None = None) -> int:
                 parser.error("--format e --line-length não se aplicam ao modo --entropy")
 
             input_path = Path(args.input)
-            binary_data = read_binary_file(input_path)
             block_size = args.entropy_block_size or 256
-            entropy_result = analyze_entropy(binary_data, block_size=block_size)
+            entropy_result = analyze_entropy_file(input_path, block_size=block_size)
 
             use_color = args.color == "always" or (
                 args.color == "auto" and sys.stdout.isatty()
@@ -278,17 +277,24 @@ def main(argv: list[str] | None = None) -> int:
                 parser.error("--output é obrigatório quando --reverse está ativo")
 
             input_path = Path(args.input)
+            output_path = Path(args.output)
+            if input_path.is_file() and output_path.resolve() == input_path.resolve():
+                parser.error("--output não pode substituir o ficheiro hexadecimal de entrada")
             if input_path.is_file():
                 hex_text = input_path.read_text(encoding="utf-8")
             else:
                 hex_text = args.input
 
             binary_data = decode_hex_text(hex_text)
-            Path(args.output).write_bytes(binary_data)
+            output_path.write_bytes(binary_data)
             print(f"Ficheiro binário criado: {args.output}", file=sys.stderr)
             return 0
 
-        binary_data = read_binary_file(args.input)
+        input_path = Path(args.input)
+        if args.output and Path(args.output).resolve() == input_path.resolve():
+            parser.error("--output não pode substituir o ficheiro binário de entrada")
+
+        binary_data = read_binary_file(input_path)
         if args.filter_nonprintable:
             binary_data, removed_count = filter_nonprintable_bytes(binary_data)
             print(

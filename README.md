@@ -38,8 +38,6 @@ python -m pip install .
 hexlify --version
 ```
 
-Replace the repository placeholders with the URL and directory you publish on GitHub.
-
 ### Run without installing
 
 From the project root:

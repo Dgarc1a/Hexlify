@@ -26,11 +26,15 @@ byte-level comparison, Shannon entropy measurements, and cryptographic file hash
 ### Install from a source checkout
 
 ```bash
-git clone <YOUR-REPOSITORY-URL>
-cd <YOUR-REPOSITORY-DIRECTORY>
+git clone --branch v1.0.0 --depth 1 https://github.com/Dgarc1a/Hexlify.git
+cd Hexlify
+
 python3 -m venv .venv
 source .venv/bin/activate
+
+python -m pip install --upgrade pip
 python -m pip install .
+
 hexlify --version
 ```
 
